@@ -345,6 +345,25 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
         else ()
             if (GGML_NATIVE)
                 list(APPEND ARCH_FLAGS -march=native)
+                # GCC on Xeon Phi (KNL) miscompiles 256-bit lane concatenation into
+                # AVX512VL-only vinserti32x4/vinsertf32x4, which trap with SIGILL.
+                # simd-mappings.h works around the intrinsic expansion; cap the
+                # vectorizer at 128-bit so it never builds 256-bit lane merges.
+                if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
+                    include(CheckCXXSourceCompiles)
+                    set(CMAKE_REQUIRED_FLAGS "-march=native")
+                    check_cxx_source_compiles([==[
+#if defined(__AVX512F__) && !defined(__AVX512VL__)
+int main() { return 0; }
+#else
+#error not affected
+#endif
+]==] GGML_GCC_AVX512_NO_VL)
+                    unset(CMAKE_REQUIRED_FLAGS)
+                    if (GGML_GCC_AVX512_NO_VL)
+                        list(APPEND ARCH_FLAGS -mprefer-vector-width=128)
+                    endif()
+                endif()
             else ()
                 if (GGML_SSE42)
                     list(APPEND ARCH_FLAGS -msse4.2)

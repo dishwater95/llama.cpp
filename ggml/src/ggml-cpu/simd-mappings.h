@@ -20,6 +20,32 @@
 #include <riscv_vector.h>
 #endif
 
+#if defined(__AVX2__)
+#include <immintrin.h>
+
+#if defined(__GNUC__) && !defined(__clang__) && defined(__AVX512F__) && !defined(__AVX512VL__)
+// On Xeon Phi (KNL) GCC expands 256-bit lane concatenation (_mm256_set_m128(i),
+// _mm256_insertf128_*, _mm256_set_epi32/epi64x, and vectorizer lane merges) to
+// vinserti32x4/vinsertf32x4, which need AVX512VL and trap with SIGILL.
+// Rebuild the intrinsics via _mm256_inserti128_si256, which always encodes
+// as AVX2 vinserti128.
+#undef _mm256_set_m128i
+#undef _mm256_set_m128
+#undef _mm256_insertf128_si256
+#undef _mm256_insertf128_ps
+#undef _mm256_set_epi32
+#undef _mm256_set_epi64x
+#undef _mm256_set_ps
+#define _mm256_set_m128i(a, b) _mm256_inserti128_si256(_mm256_castsi128_si256(b), (a), 1)
+#define _mm256_set_m128(a, b)  _mm256_castsi256_ps(_mm256_inserti128_si256(_mm256_castsi128_si256(_mm_castps_si128(b)), _mm_castps_si128(a), 1))
+#define _mm256_insertf128_si256(a, b, imm) _mm256_inserti128_si256(a, b, imm)
+#define _mm256_insertf128_ps(a, b, imm)    _mm256_castsi256_ps(_mm256_inserti128_si256(_mm256_castps_si256(a), _mm_castps_si128(b), imm))
+#define _mm256_set_epi32(a, b, c, d, e, f, g, h) _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_set_epi32((e), (f), (g), (h))), _mm_set_epi32((a), (b), (c), (d)), 1)
+#define _mm256_set_epi64x(a, b, c, d) _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_set_epi64x((c), (d))), _mm_set_epi64x((a), (b)), 1)
+#define _mm256_set_ps(a, b, c, d, e, f, g, h) _mm256_castsi256_ps(_mm256_inserti128_si256(_mm256_castsi128_si256(_mm_castps_si128(_mm_set_ps((e), (f), (g), (h)))), _mm_castps_si128(_mm_set_ps((a), (b), (c), (d))), 1))
+#endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

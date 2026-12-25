@@ -1,5 +1,6 @@
 // mulmat microtile kernels
 
+#include "simd-mappings.h"
 #include "tiled-kernel.h"
 
 #include "ggml.h"

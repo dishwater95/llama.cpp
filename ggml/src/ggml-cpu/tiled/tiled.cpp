@@ -1,4 +1,5 @@
 #include "tiled.h"
+#include "simd-mappings.h"
 #include "tiled-kernel.h"
 
 #include "ggml-cpu-impl.h"
